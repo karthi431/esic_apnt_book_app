@@ -1,10 +1,10 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import '../aadhaar/models/aadhaar_models.dart';
 import '../aadhaar/screens/aadhaar_verification_screen.dart';
 import '../aadhaar/services/aadhaar_api_service.dart';
 import '../data/mock_data.dart';
 import '../models/appointment_models.dart';
+import '../services/esic_api_service.dart';
 import '../services/facerd_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/app_toast.dart';
@@ -17,6 +17,7 @@ class SpecialtyScreen extends StatefulWidget {
   final String ipNumber;
   final String location;
   final PatientDependent patient;
+  final EsicApiService? apiService;
   final AadhaarApiService? aadhaarApiService;
   final FaceRDService? faceRDService;
   final ValueChanged<PatientDependent>? onPatientUpdated;
@@ -26,6 +27,7 @@ class SpecialtyScreen extends StatefulWidget {
     required this.ipNumber,
     required this.location,
     required this.patient,
+    this.apiService,
     this.aadhaarApiService,
     this.faceRDService,
     this.onPatientUpdated,
@@ -36,8 +38,12 @@ class SpecialtyScreen extends StatefulWidget {
 }
 
 class _SpecialtyScreenState extends State<SpecialtyScreen> {
-  String? _selectedSpecialty;
+  Specialisation? _selectedSpecialisation;
+  final EsicApiService _fallbackApiService = EsicApiService();
   late PatientDependent _patient;
+  bool _isBooking = false;
+
+  EsicApiService get _apiService => widget.apiService ?? _fallbackApiService;
 
   @override
   void initState() {
@@ -81,7 +87,9 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
   }
 
   Future<void> _onProceed() async {
-    if (_selectedSpecialty == null || _selectedSpecialty!.isEmpty) {
+    if (_isBooking) return;
+    final selected = _selectedSpecialisation;
+    if (selected == null) {
       AppToast.show(
         context,
         message: 'Please select Speciality',
@@ -90,43 +98,35 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
       return;
     }
 
-    // Requirement 4: Verify face with Aadhaar FaceRD app and continue if face matches
+    // Verify face with Aadhaar FaceRD app and book appointment on match
     final bool isFaceMatched = await showFaceRDVerificationSheet(
       context,
       patient: _patient,
-      specialty: _selectedSpecialty!,
+      specialty: selected.name,
     );
 
-    if (!mounted) return;
+    if (!mounted || !isFaceMatched) return;
 
-    if (isFaceMatched) {
-      final now = DateTime.now();
-      final session = now.hour < 12
-          ? EsicMockData.sessions[0]
-          : now.hour < 16
-              ? EsicMockData.sessions[1]
-              : EsicMockData.sessions[2];
+    setState(() => _isBooking = true);
 
-      final rng = Random();
-      final referenceNumber =
-          '1112${(100000 + rng.nextInt(900000)).toString()}';
-      final checkInNumber = (100000 + rng.nextInt(900000)).toString();
-
-      final bookedAppointment = BookedAppointment(
-        draft: AppointmentDraft(
-          location: widget.location,
-          ipNumber: widget.ipNumber,
-          patient: widget.patient,
-          specialty: _selectedSpecialty!,
-          appointmentDate: now,
-          session: session,
-          selectedSlot: TimeSlot.fromDateTime(now),
-        ),
-        referenceNumber: referenceNumber,
-        checkInNumber: checkInNumber,
-        mobileNumber: '',
+    try {
+      debugPrint(
+        'Calling BookAppointment API for ${_patient.name} '
+        '(SpecializeId=${selected.id}, Specialty=${selected.name})',
       );
+      final bookedAppointment = await _apiService.bookAppointment(
+        ipNumber: widget.ipNumber,
+        patient: _patient,
+        specialisation: selected,
+        location: widget.location,
+      );
+      if (!mounted) return;
 
+      debugPrint(
+        'BookAppointment succeeded -> Redirecting to BookingSuccessScreen '
+        '(Ref=${bookedAppointment.referenceNumber}, '
+        'CheckInNo=${bookedAppointment.checkInNumber})',
+      );
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => BookingSuccessScreen(
@@ -134,6 +134,30 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
           ),
         ),
       );
+    } on EsicApiException catch (e) {
+      debugPrint('BookAppointment UI EsicApiException: ${e.message}');
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        message: 'Booking failed',
+        subtitle: e.message,
+        type: AppToastType.error,
+        duration: const Duration(seconds: 4),
+      );
+    } catch (e, st) {
+      debugPrint('BookAppointment UI Error: $e\n$st');
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        message: 'Unable to book appointment',
+        subtitle: e.toString(),
+        type: AppToastType.error,
+        duration: const Duration(seconds: 4),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isBooking = false);
+      }
     }
   }
 
@@ -160,7 +184,7 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
           child: Column(
             children: [
-              // Selected Patient Context Strip (read-only)
+              // Selected Patient Context Strip
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
@@ -243,7 +267,7 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
               ),
               const SizedBox(height: 16),
 
-              // Main Card with ONLY Specialty Dropdown (matching Screen 3)
+              // Main Card with Specialty Dropdown
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
@@ -270,8 +294,8 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: _selectedSpecialty,
+                    DropdownButtonFormField<Specialisation>(
+                      initialValue: _selectedSpecialisation,
                       isExpanded: true,
                       menuMaxHeight: 340,
                       borderRadius: BorderRadius.circular(14),
@@ -320,7 +344,7 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
                         ),
                       ),
                       items: [
-                        const DropdownMenuItem<String>(
+                        const DropdownMenuItem<Specialisation>(
                           value: null,
                           enabled: false,
                           child: Text(
@@ -332,11 +356,13 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
                             ),
                           ),
                         ),
-                        ...EsicMockData.specialties.map(
-                          (specialty) => DropdownMenuItem<String>(
-                            value: specialty,
+                        ...EsicMockData.specialisations.map(
+                          (specialisation) => DropdownMenuItem<Specialisation>(
+                            value: specialisation,
                             child: Text(
-                              specialty,
+                              specialisation.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontFamily: 'Montserrat',
                                 fontSize: 14.5,
@@ -346,9 +372,11 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
                           ),
                         ),
                       ],
-                      onChanged: (value) {
-                        setState(() => _selectedSpecialty = value);
-                      },
+                      onChanged: _isBooking
+                          ? null
+                          : (value) {
+                              setState(() => _selectedSpecialisation = value);
+                            },
                     ),
                     const SizedBox(height: 16),
 
@@ -387,6 +415,7 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
 
                     EsicPrimaryButton(
                       label: 'Proceed',
+                      isLoading: _isBooking,
                       onPressed: _onProceed,
                     ),
                   ],

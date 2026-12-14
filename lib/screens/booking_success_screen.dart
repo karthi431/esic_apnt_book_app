@@ -51,6 +51,7 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> {
     final draft = widget.bookedAppointment.draft;
     final dateStr = formatEsicDateWithWeekday(draft.appointmentDate);
     final timeStr = draft.selectedSlot.displayLabel;
+    final checkInNo = widget.bookedAppointment.checkInNumber;
 
     return PopScope(
       canPop: false,
@@ -206,6 +207,41 @@ class _BookingSuccessScreenState extends State<BookingSuccessScreen> {
                         ],
                       ),
                     ),
+                    if (checkInNo.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: EsicColors.primaryMaroonLight,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text(
+                              'Check-in No.: ',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w500,
+                                color: EsicColors.primaryMaroon,
+                              ),
+                            ),
+                            Text(
+                              checkInNo,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: EsicColors.primaryMaroon,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

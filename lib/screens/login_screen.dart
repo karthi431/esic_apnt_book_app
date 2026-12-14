@@ -78,6 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ipNumber: ipNumber,
             location: EsicMockData.staticLocation,
             dependents: dependents,
+            apiService: _apiService,
             aadhaarApiService: widget.aadhaarApiService,
             faceRDService: widget.faceRDService,
           ),

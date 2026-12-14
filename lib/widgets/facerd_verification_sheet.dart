@@ -94,7 +94,9 @@ class _FaceRDVerificationSheetState extends State<_FaceRDVerificationSheet> {
     if (!mounted) return;
 
     if (shouldMatch) {
-      await _handleMatched('Face matched successfully! Redirecting to slots...');
+      await _handleMatched(
+        'Face matched successfully! Booking your appointment...',
+      );
     } else {
       setState(() {
         _state = _FaceAuthState.failed;

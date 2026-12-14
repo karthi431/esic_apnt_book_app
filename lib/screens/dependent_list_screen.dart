@@ -3,6 +3,7 @@ import '../aadhaar/models/aadhaar_models.dart';
 import '../aadhaar/screens/aadhaar_verification_screen.dart';
 import '../aadhaar/services/aadhaar_api_service.dart';
 import '../models/appointment_models.dart';
+import '../services/esic_api_service.dart';
 import '../services/facerd_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/esic_app_bar.dart';
@@ -12,6 +13,7 @@ class DependentListScreen extends StatefulWidget {
   final String ipNumber;
   final String location;
   final List<PatientDependent> dependents;
+  final EsicApiService? apiService;
   final AadhaarApiService? aadhaarApiService;
   final FaceRDService? faceRDService;
 
@@ -20,6 +22,7 @@ class DependentListScreen extends StatefulWidget {
     required this.ipNumber,
     required this.location,
     required this.dependents,
+    this.apiService,
     this.aadhaarApiService,
     this.faceRDService,
   });
@@ -88,6 +91,7 @@ class _DependentListScreenState extends State<DependentListScreen> {
           ipNumber: widget.ipNumber,
           location: widget.location,
           patient: patient,
+          apiService: widget.apiService,
           aadhaarApiService: widget.aadhaarApiService,
           faceRDService: widget.faceRDService,
           onPatientUpdated: _updatePatient,

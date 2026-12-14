@@ -1,5 +1,15 @@
 enum SlotStatus { available, na, booked }
 
+class Specialisation {
+  final String id;
+  final String name;
+
+  const Specialisation({
+    required this.id,
+    required this.name,
+  });
+}
+
 class PatientDependent {
   final String id;
   final String name;
@@ -15,6 +25,11 @@ class PatientDependent {
   final String fatherHusbandName;
   final String depPk;
   final String referenceNumber;
+  final String dobIso;
+  final String aadhaarNumber;
+  final String mobileNumber;
+  final String insSeqNo;
+  final int patientId;
 
   const PatientDependent({
     required this.id,
@@ -31,6 +46,11 @@ class PatientDependent {
     this.fatherHusbandName = '',
     this.depPk = '',
     this.referenceNumber = '',
+    this.dobIso = '',
+    this.aadhaarNumber = '',
+    this.mobileNumber = '',
+    this.insSeqNo = '',
+    this.patientId = 0,
   }) : aadhaarStatusLabel =
             aadhaarStatusLabel ?? (isAadhaarVerified ? 'Verified' : 'Not Verified');
 
@@ -49,6 +69,11 @@ class PatientDependent {
     String? fatherHusbandName,
     String? depPk,
     String? referenceNumber,
+    String? dobIso,
+    String? aadhaarNumber,
+    String? mobileNumber,
+    String? insSeqNo,
+    int? patientId,
   }) {
     final nextVerified = isAadhaarVerified ?? this.isAadhaarVerified;
     return PatientDependent(
@@ -70,7 +95,21 @@ class PatientDependent {
       fatherHusbandName: fatherHusbandName ?? this.fatherHusbandName,
       depPk: depPk ?? this.depPk,
       referenceNumber: referenceNumber ?? this.referenceNumber,
+      dobIso: dobIso ?? this.dobIso,
+      aadhaarNumber: aadhaarNumber ?? this.aadhaarNumber,
+      mobileNumber: mobileNumber ?? this.mobileNumber,
+      insSeqNo: insSeqNo ?? this.insSeqNo,
+      patientId: patientId ?? this.patientId,
     );
+  }
+
+  String get genderCode {
+    final g = gender.trim().toUpperCase();
+    if (g.isEmpty) return '';
+    if (g.startsWith('M')) return 'M';
+    if (g.startsWith('F')) return 'F';
+    if (g.startsWith('O')) return 'O';
+    return g.substring(0, 1);
   }
 
   factory PatientDependent.fromApiJson(
@@ -78,6 +117,7 @@ class PatientDependent {
     int index = 0,
     String defaultRelationship = 'Dependant',
     String fallbackUhid = '',
+    String fallbackMobile = '',
   }) {
     String readKey(List<String> candidates) {
       for (final key in candidates) {
@@ -111,6 +151,12 @@ class PatientDependent {
     final rawDob = readKey(['dob', 'DOB', 'dateOfBirth', 'DateOfBirth']);
     final itemUhid = readKey(['uHID', 'UHID', 'uhid']);
     final uhid = itemUhid.isNotEmpty ? itemUhid : fallbackUhid.trim();
+    final aadhaarNumber = readKey(['aadharNo', 'aadhaarNo', 'AadharNumber']);
+    final itemMobile = readKey(['mobile', 'mobileNumber', 'MobileNumber', 'mobileNo']);
+    final mobileNumber = itemMobile.isNotEmpty ? itemMobile : fallbackMobile.trim();
+    final insSeqNo = readKey(['insSeqNo', 'InsSeqNo']);
+    final rawPatientId = readKey(['patientId', 'PatientId']);
+    final patientId = int.tryParse(rawPatientId) ?? 0;
     final rawAadhaarStatus = readKey([
       'Aadhaarstatus',
       'aadhaarstatus',
@@ -132,8 +178,9 @@ class PatientDependent {
       'husbandName',
       'fatherHusbandName',
       'FatherHusname',
+      'fatherOrHusName',
     ]);
-    final depPk = readKey(['depPk', 'DepPk', 'deppk', 'dep_pk', 'dependentId']);
+    final depPk = readKey(['depPk', 'DepPk', 'deppk', 'dep_pk', 'dependentId', 'pk']);
     final referenceNumber = readKey([
       'refnumber',
       'Refnumber',
@@ -144,7 +191,8 @@ class PatientDependent {
     final normalizedGender = _normalizeGender(rawGender);
     final formattedAge = rawAge.isNotEmpty
         ? _formatAge(rawAge)
-        : _calculateAgeFromDob(rawDob);
+        : _calculateAgeFromDob(rawDob.isNotEmpty ? rawDob : dateOfBirth);
+    final dobIso = _formatDobIso(rawDob.isNotEmpty ? rawDob : dateOfBirth);
     final ageGenderParts = <String>[
       if (formattedAge.isNotEmpty) formattedAge,
       if (normalizedGender.isNotEmpty) normalizedGender,
@@ -171,6 +219,11 @@ class PatientDependent {
       fatherHusbandName: fatherHusbandName,
       depPk: depPk,
       referenceNumber: referenceNumber,
+      dobIso: dobIso,
+      aadhaarNumber: aadhaarNumber,
+      mobileNumber: mobileNumber,
+      insSeqNo: insSeqNo,
+      patientId: patientId,
     );
   }
 
@@ -199,27 +252,40 @@ class PatientDependent {
     return '$a Yrs';
   }
 
-  static String _calculateAgeFromDob(String rawDob) {
+  static DateTime? _parseDobDate(String rawDob) {
     final trimmed = rawDob.trim();
-    if (trimmed.isEmpty) return '';
+    if (trimmed.isEmpty) return null;
 
     final datePart = trimmed.split(RegExp(r'[\sT]+')).first;
     final parts = datePart.split(RegExp(r'[-/]'));
-    if (parts.length != 3) return '';
+    if (parts.length != 3) return null;
 
     final p0 = int.tryParse(parts[0]);
     final p1 = int.tryParse(parts[1]);
     final p2 = int.tryParse(parts[2]);
-    if (p0 == null || p1 == null || p2 == null) return '';
+    if (p0 == null || p1 == null || p2 == null) return null;
 
-    DateTime? dob;
     if (parts[0].length == 4) {
       // yyyy-MM-dd
-      dob = DateTime(p0, p1, p2);
+      return DateTime(p0, p1, p2);
     } else if (parts[2].length == 4) {
       // dd-MM-yyyy
-      dob = DateTime(p2, p1, p0);
+      return DateTime(p2, p1, p0);
     }
+    return null;
+  }
+
+  static String _formatDobIso(String rawDob) {
+    final dob = _parseDobDate(rawDob);
+    if (dob == null) return '';
+    final yyyy = dob.year.toString().padLeft(4, '0');
+    final mm = dob.month.toString().padLeft(2, '0');
+    final dd = dob.day.toString().padLeft(2, '0');
+    return '$yyyy-$mm-${dd}T00:00:00';
+  }
+
+  static String _calculateAgeFromDob(String rawDob) {
+    final dob = _parseDobDate(rawDob);
     if (dob == null) return '';
 
     final now = DateTime.now();
@@ -331,11 +397,15 @@ class BookedAppointment {
     this.status = 'Booked',
   });
 
-  BookedAppointment copyWith({String? status}) {
+  BookedAppointment copyWith({
+    String? status,
+    String? referenceNumber,
+    String? checkInNumber,
+  }) {
     return BookedAppointment(
       draft: draft,
-      referenceNumber: referenceNumber,
-      checkInNumber: checkInNumber,
+      referenceNumber: referenceNumber ?? this.referenceNumber,
+      checkInNumber: checkInNumber ?? this.checkInNumber,
       mobileNumber: mobileNumber,
       status: status ?? this.status,
     );
@@ -358,6 +428,26 @@ String formatEsicDate(DateTime date) {
     'December',
   ];
   return '${date.day} ${months[date.month - 1]} ${date.year}';
+}
+
+String formatEsicDateTimeForApi(DateTime dateTime) {
+  final day = dateTime.day.toString().padLeft(2, '0');
+  const months = <String>[
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+  final slot = TimeSlot.fromDateTime(dateTime);
+  return '$day ${months[dateTime.month - 1]} ${dateTime.year} ${slot.displayLabel}';
 }
 
 String formatEsicDateWithWeekday(DateTime date) {

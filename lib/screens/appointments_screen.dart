@@ -617,7 +617,9 @@ class _AppointmentCard extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(18),
                                 ),
                                 child: Text(
-                                  appointment.checkInNumber,
+                                  appointment.checkInNumber.isNotEmpty
+                                      ? appointment.checkInNumber
+                                      : 'Pending',
                                   style: const TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
