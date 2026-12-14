@@ -139,8 +139,8 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isVerified = widget.patient.isAadhaarVerified;
-    final isPending = widget.patient.isAadhaarPending;
+    final isVerified = _patient.isAadhaarVerified;
+    final isPending = _patient.isAadhaarPending || _patient.isPendingApproval;
     final statusBg = isVerified
         ? EsicColors.verifiedBg
         : isPending
@@ -214,23 +214,26 @@ class _SpecialtyScreenState extends State<SpecialtyScreen> {
                     ),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 150),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusBg,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Text(
-                          widget.patient.aadhaarStatusLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: statusTextColor,
+                      child: GestureDetector(
+                        onTap: isVerified ? null : _openAadhaarVerification,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            _patient.aadhaarStatusLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: statusTextColor,
+                            ),
                           ),
                         ),
                       ),

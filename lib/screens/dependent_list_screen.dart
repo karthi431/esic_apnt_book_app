@@ -8,7 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/esic_app_bar.dart';
 import 'specialty_screen.dart';
 
-class DependentListScreen extends StatelessWidget {
+class DependentListScreen extends StatefulWidget {
   final String ipNumber;
   final String location;
   final List<PatientDependent> dependents;
@@ -29,7 +29,6 @@ class DependentListScreen extends StatelessWidget {
 }
 
 class _DependentListScreenState extends State<DependentListScreen> {
-  _AadhaarFilter _selectedFilter = _AadhaarFilter.all;
   late List<PatientDependent> _dependents;
 
   @override
@@ -37,25 +36,6 @@ class _DependentListScreenState extends State<DependentListScreen> {
     super.initState();
     _dependents = List<PatientDependent>.from(widget.dependents);
   }
-
-  List<PatientDependent> get _allDependents => _dependents;
-
-  List<PatientDependent> get _filteredDependents {
-    switch (_selectedFilter) {
-      case _AadhaarFilter.all:
-        return _allDependents;
-      case _AadhaarFilter.verified:
-        return _allDependents.where((p) => p.isAadhaarVerified).toList();
-      case _AadhaarFilter.notVerified:
-        return _allDependents.where((p) => !p.isAadhaarVerified).toList();
-    }
-  }
-
-  int get _verifiedCount =>
-      _allDependents.where((p) => p.isAadhaarVerified).length;
-
-  int get _notVerifiedCount =>
-      _allDependents.where((p) => !p.isAadhaarVerified).length;
 
   void _updatePatient(PatientDependent updated) {
     final idx = _dependents.indexWhere((p) => p.id == updated.id);
@@ -105,8 +85,8 @@ class _DependentListScreenState extends State<DependentListScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => SpecialtyScreen(
-          ipNumber: ipNumber,
-          location: location,
+          ipNumber: widget.ipNumber,
+          location: widget.location,
           patient: patient,
           aadhaarApiService: widget.aadhaarApiService,
           faceRDService: widget.faceRDService,
@@ -162,7 +142,7 @@ class _DependentListScreenState extends State<DependentListScreen> {
                               ),
                               const SizedBox(width: 5),
                               Text(
-                                'IP: $ipNumber',
+                                'IP: ${widget.ipNumber}',
                                 style: const TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
@@ -174,7 +154,7 @@ class _DependentListScreenState extends State<DependentListScreen> {
                         ),
                         const Spacer(),
                         Text(
-                          '${dependents.length} Members',
+                          '${_dependents.length} Members',
                           style: const TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
@@ -194,7 +174,7 @@ class _DependentListScreenState extends State<DependentListScreen> {
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
-                            location,
+                            widget.location,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -215,13 +195,16 @@ class _DependentListScreenState extends State<DependentListScreen> {
             Expanded(
               child: ListView.separated(
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                itemCount: dependents.length,
+                itemCount: _dependents.length,
                 separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
-                  final patient = dependents[index];
+                  final patient = _dependents[index];
                   return _DependentPatientCard(
                     patient: patient,
-                    onTap: () => _selectPatient(context, patient),
+                    onTap: () => _selectPatient(patient),
+                    onAadhaarStatusTap: patient.isAadhaarVerified
+                        ? null
+                        : () => _openAadhaarVerification(patient),
                   );
                 },
               ),
@@ -247,7 +230,7 @@ class _DependentPatientCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isVerified = patient.isAadhaarVerified;
-    final isPending = patient.isAadhaarPending;
+    final isPending = patient.isAadhaarPending || patient.isPendingApproval;
     final statusBg = isVerified
         ? EsicColors.verifiedBg
         : isPending
@@ -424,38 +407,41 @@ class _DependentPatientCard extends StatelessWidget {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: statusBg,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: statusBorder),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              statusIcon,
-                              size: 13,
-                              color: statusTextColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                patient.aadhaarStatusLabel,
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  color: statusTextColor,
+                      child: GestureDetector(
+                        onTap: onAadhaarStatusTap,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusBg,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: statusBorder),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                statusIcon,
+                                size: 13,
+                                color: statusTextColor,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  patient.aadhaarStatusLabel,
+                                  overflow: TextOverflow.ellipsis,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: statusTextColor,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
