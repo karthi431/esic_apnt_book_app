@@ -76,6 +76,8 @@ class PatientDependent {
   factory PatientDependent.fromApiJson(
     Map<String, dynamic> json, {
     int index = 0,
+    String defaultRelationship = 'Dependant',
+    String fallbackUhid = '',
   }) {
     String readKey(List<String> candidates) {
       for (final key in candidates) {
@@ -102,16 +104,13 @@ class PatientDependent {
       return '';
     }
 
-    final name = readKey(['name', 'Name', 'memberName', 'dependantName', 'iPName']);
-    final relation = readKey([
-      'relation',
-      'Relation',
-      'relationship',
-      'dependantRelation',
-    ]);
-    final rawGender = readKey(['gender', 'Gender', 'iPGender', 'dependentGender']);
+    final name = readKey(['name', 'Name', 'memberName']);
+    final relation = readKey(['relation', 'Relation', 'relationship']);
+    final rawGender = readKey(['gender', 'Gender', 'sex', 'Sex']);
     final rawAge = readKey(['age', 'Age']);
-    final uhid = readKey(['uHID', 'UHID', 'uhid', 'empeuhid', 'dependentUHID']);
+    final rawDob = readKey(['dob', 'DOB', 'dateOfBirth', 'DateOfBirth']);
+    final itemUhid = readKey(['uHID', 'UHID', 'uhid']);
+    final uhid = itemUhid.isNotEmpty ? itemUhid : fallbackUhid.trim();
     final rawAadhaarStatus = readKey([
       'Aadhaarstatus',
       'aadhaarstatus',
@@ -143,7 +142,9 @@ class PatientDependent {
     ]);
 
     final normalizedGender = _normalizeGender(rawGender);
-    final formattedAge = _formatAge(rawAge);
+    final formattedAge = rawAge.isNotEmpty
+        ? _formatAge(rawAge)
+        : _calculateAgeFromDob(rawDob);
     final ageGenderParts = <String>[
       if (formattedAge.isNotEmpty) formattedAge,
       if (normalizedGender.isNotEmpty) normalizedGender,
@@ -152,15 +153,13 @@ class PatientDependent {
     final isVerified = _parseAadhaarVerified(rawAadhaarStatus);
     final isPending = rawAadhaarStatus.toLowerCase().contains('pending');
     final displayAadhaarStatus = rawAadhaarStatus.isNotEmpty
-        ? (isVerified
-            ? 'Verified'
-            : (isPending ? 'Pending for Approval' : 'Not Verified'))
+        ? rawAadhaarStatus
         : 'Not Verified';
 
     return PatientDependent(
       id: uhid.isNotEmpty ? uhid : 'member_${index + 1}',
       name: name.isNotEmpty ? name : 'Unknown Member',
-      relationship: relation.isNotEmpty ? relation : 'Dependant',
+      relationship: relation.isNotEmpty ? relation : defaultRelationship,
       uhid: uhid,
       isAadhaarVerified: isVerified,
       isPendingApproval: isPending,
@@ -200,6 +199,53 @@ class PatientDependent {
     return '$a Yrs';
   }
 
+  static String _calculateAgeFromDob(String rawDob) {
+    final trimmed = rawDob.trim();
+    if (trimmed.isEmpty) return '';
+
+    final datePart = trimmed.split(RegExp(r'[\sT]+')).first;
+    final parts = datePart.split(RegExp(r'[-/]'));
+    if (parts.length != 3) return '';
+
+    final p0 = int.tryParse(parts[0]);
+    final p1 = int.tryParse(parts[1]);
+    final p2 = int.tryParse(parts[2]);
+    if (p0 == null || p1 == null || p2 == null) return '';
+
+    DateTime? dob;
+    if (parts[0].length == 4) {
+      // yyyy-MM-dd
+      dob = DateTime(p0, p1, p2);
+    } else if (parts[2].length == 4) {
+      // dd-MM-yyyy
+      dob = DateTime(p2, p1, p0);
+    }
+    if (dob == null) return '';
+
+    final now = DateTime.now();
+    if (dob.isAfter(now)) return '';
+
+    int years = now.year - dob.year;
+    if (now.month < dob.month ||
+        (now.month == dob.month && now.day < dob.day)) {
+      years--;
+    }
+    if (years > 0) return '$years Yrs';
+
+    int months = (now.year - dob.year) * 12 + (now.month - dob.month);
+    if (now.day < dob.day) months--;
+    if (months > 0) return '$months Mos';
+    return '< 1 Mo';
+  }
+
+  bool get isAadhaarPending =>
+      !isAadhaarVerified && aadhaarStatusLabel.toLowerCase().contains('pending');
+
+  static bool isStatusVerified(String raw) => _parseAadhaarVerified(raw);
+
+  static bool isStatusPending(String raw) =>
+      !_parseAadhaarVerified(raw) && raw.trim().toLowerCase().contains('pending');
+
   static bool _parseAadhaarVerified(String raw) {
     final s = raw.trim().toLowerCase();
     if (s.isEmpty) return false;
@@ -238,6 +284,14 @@ class TimeSlot {
     required this.period,
     this.status = SlotStatus.available,
   });
+
+  factory TimeSlot.fromDateTime(DateTime dateTime) {
+    final period = dateTime.hour >= 12 ? 'PM' : 'AM';
+    final hour12 = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
+    final hh = hour12.toString().padLeft(2, '0');
+    final mm = dateTime.minute.toString().padLeft(2, '0');
+    return TimeSlot(time: '$hh:$mm', period: period);
+  }
 
   String get displayLabel => '$time $period';
 }

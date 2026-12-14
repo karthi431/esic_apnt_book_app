@@ -65,7 +65,8 @@ class EsicApiService {
     }
   }
 
-  /// Parses `InsuredPersonFamilyDetails` from the LiveListDetails API JSON response.
+  /// Parses `personalDetails` first, followed by `InsuredPersonFamilyDetails`,
+  /// from the LiveListDetails API JSON response.
   static List<PatientDependent> parseFamilyDetailsResponse(String responseBody) {
     if (responseBody.trim().isEmpty) {
       throw const EsicApiException('Empty response received from server.');
@@ -78,28 +79,63 @@ class EsicApiService {
       decoded = jsonDecode(decoded);
     }
 
-    final familyList = _extractFamilyList(decoded);
+    final payloadMap = _findPayloadMap(decoded);
+    if (payloadMap == null) {
+      throw const EsicApiException(
+        'No family/dependent details found for this IP Number.',
+      );
+    }
 
-    if (familyList == null || familyList.isEmpty) {
+    final topLevelUhid = _readTopLevelString(payloadMap, 'uhid');
+    final personalList = _extractListByKey(payloadMap, 'personaldetails') ?? [];
+    final familyList =
+        _extractListByKey(payloadMap, 'insuredpersonfamilydetails') ?? [];
+
+    if (personalList.isEmpty && familyList.isEmpty) {
       throw const EsicApiException(
         'No family/dependent details found for this IP Number.',
       );
     }
 
     final dependents = <PatientDependent>[];
-    for (int i = 0; i < familyList.length; i++) {
-      final item = familyList[i];
-      if (item is Map<String, dynamic>) {
-        dependents.add(PatientDependent.fromApiJson(item, index: i));
-      } else if (item is Map) {
+
+    void addRecords(
+      List<dynamic> items, {
+      required String defaultRelationship,
+      String fallbackUhid = '',
+    }) {
+      for (final item in items) {
+        Map<String, dynamic>? record;
+        if (item is Map<String, dynamic>) {
+          record = item;
+        } else if (item is Map) {
+          record = Map<String, dynamic>.from(item);
+        }
+        if (record == null || _isUnavailablePlaceholder(record)) continue;
+
         dependents.add(
           PatientDependent.fromApiJson(
-            Map<String, dynamic>.from(item),
-            index: i,
+            record,
+            index: dependents.length,
+            defaultRelationship: defaultRelationship,
+            fallbackUhid: fallbackUhid,
           ),
         );
       }
     }
+
+    // 1. First display personalDetails records (Self / IP)
+    addRecords(
+      personalList,
+      defaultRelationship: 'Self',
+      fallbackUhid: topLevelUhid,
+    );
+
+    // 2. Then display InsuredPersonFamilyDetails records (Dependents)
+    addRecords(
+      familyList,
+      defaultRelationship: 'Dependant',
+    );
 
     if (dependents.isEmpty) {
       throw const EsicApiException(
@@ -110,30 +146,76 @@ class EsicApiService {
     return dependents;
   }
 
-  static List<dynamic>? _extractFamilyList(dynamic decoded) {
-    if (decoded is Map) {
-      // Direct match (case-insensitive) for InsuredPersonFamilyDetails
-      for (final entry in decoded.entries) {
-        if (entry.key.toString().toLowerCase() ==
-                'insuredpersonfamilydetails' &&
-            entry.value is List) {
-          return entry.value as List<dynamic>;
+  static bool _isUnavailablePlaceholder(Map<String, dynamic> record) {
+    String readLower(String key) {
+      for (final entry in record.entries) {
+        if (entry.key.toLowerCase() == key && entry.value != null) {
+          final v = entry.value.toString().trim();
+          if (v.isNotEmpty && v.toLowerCase() != 'null') return v.toLowerCase();
         }
       }
+      return '';
+    }
 
-      // Check nested objects (e.g. data / result / response)
+    final name = readLower('name');
+    if (name.isNotEmpty) return false;
+
+    final responseMsg = readLower('responsemessage');
+    if (responseMsg.contains('not available')) return true;
+
+    final uhid = readLower('uhid');
+    final relation = readLower('relationship');
+    final aadhaarStatus = readLower('aadhaarstatus');
+    return uhid.isEmpty && relation.isEmpty && aadhaarStatus.isEmpty;
+  }
+
+  static String _readTopLevelString(Map<dynamic, dynamic> map, String lowerKey) {
+    for (final entry in map.entries) {
+      if (entry.key.toString().toLowerCase() == lowerKey &&
+          entry.value != null) {
+        final val = entry.value.toString().trim();
+        if (val.isNotEmpty && val.toLowerCase() != 'null') {
+          return val;
+        }
+      }
+    }
+    return '';
+  }
+
+  static List<dynamic>? _extractListByKey(
+    Map<dynamic, dynamic> map,
+    String lowerKey,
+  ) {
+    for (final entry in map.entries) {
+      if (entry.key.toString().toLowerCase() == lowerKey &&
+          entry.value is List) {
+        return entry.value as List<dynamic>;
+      }
+    }
+    return null;
+  }
+
+  static Map<dynamic, dynamic>? _findPayloadMap(dynamic decoded) {
+    if (decoded is Map) {
+      final hasRelevantKey = decoded.entries.any((entry) {
+        final key = entry.key.toString().toLowerCase();
+        return (key == 'personaldetails' ||
+                key == 'insuredpersonfamilydetails') &&
+            entry.value is List;
+      });
+      if (hasRelevantKey) return decoded;
+
       for (final entry in decoded.entries) {
         final value = entry.value;
-        if (value is Map) {
-          final nested = _extractFamilyList(value);
+        if (value is Map || value is List) {
+          final nested = _findPayloadMap(value);
           if (nested != null) return nested;
         }
       }
     } else if (decoded is List) {
-      // Handle array wrapper containing an object with InsuredPersonFamilyDetails
       for (final item in decoded) {
-        if (item is Map) {
-          final nested = _extractFamilyList(item);
+        if (item is Map || item is List) {
+          final nested = _findPayloadMap(item);
           if (nested != null) return nested;
         }
       }

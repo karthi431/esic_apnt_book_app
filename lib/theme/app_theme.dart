@@ -32,6 +32,10 @@ class EsicColors {
   static const Color notVerifiedText = Color(0xFFC62828);
   static const Color notVerifiedBorder = Color(0xFFF8C5C5);
 
+  static const Color pendingBg = Color(0xFFFFF6E5);
+  static const Color pendingText = Color(0xFFB45309);
+  static const Color pendingBorder = Color(0xFFFDE0A8);
+
   static const Color toastSuccessBg = Color(0xFF1B7A3D);
   static const Color toastErrorBg = Color(0xFFB71C1C);
 }

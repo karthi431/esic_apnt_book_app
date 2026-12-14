@@ -39,6 +39,8 @@
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
         <package android:name="in.gov.uidai.facerd" />
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
         <intent>
             <action android:name="in.gov.uidai.rdservice.face.CAPTURE" />
         </intent>

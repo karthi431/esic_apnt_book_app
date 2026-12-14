@@ -29,6 +29,7 @@
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>FaceRDLib</string>
+		<string>whatsapp</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>

@@ -26,9 +26,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController _locationController = TextEditingController(
-    text: EsicMockData.staticLocation,
-  );
   final TextEditingController _ipController = TextEditingController();
   late final EsicApiService _apiService;
   bool _isLoading = false;
@@ -41,7 +38,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _locationController.dispose();
     _ipController.dispose();
     super.dispose();
   }
@@ -121,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
           padding: const EdgeInsets.fromLTRB(20, 36, 20, 24),
           child: Column(
             children: [
-              // ESIC Logo (centered at top, no "ESIC Login" header text)
+              // ESIC Logo (centered at top)
               Center(
                 child: Image.asset(
                   'assets/images/esic_logo.png',
@@ -130,7 +126,30 @@ class _LoginScreenState extends State<LoginScreen> {
                   fit: BoxFit.contain,
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 18),
+
+              // Welcome Heading
+              const Text(
+                'Welcome to the',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: EsicColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'ESIC Hospital, Basaidarapur, DL',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: EsicColors.primaryMaroon,
+                  height: 1.3,
+                ),
+              ),
+              const SizedBox(height: 24),
 
               // Main Form Card
               Container(
@@ -150,53 +169,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Field 1: Select Location (Static & Disabled)
-                    const Text(
-                      'Select Location',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: EsicColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _locationController,
-                      enabled: false,
-                      readOnly: true,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: EsicColors.textSecondary,
-                      ),
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: EsicColors.inputDisabledFill,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 15,
-                        ),
-                        prefixIcon: const Icon(
-                          Icons.location_on_outlined,
-                          size: 20,
-                          color: EsicColors.textSecondary,
-                        ),
-                        suffixIcon: const Icon(
-                          Icons.lock_outline_rounded,
-                          size: 18,
-                          color: EsicColors.textMuted,
-                        ),
-                        disabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                            color: EsicColors.borderLight,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Field 2: Enter IP Number
+                    // Enter IP Number
                     const Text(
                       'Enter IP Number',
                       style: TextStyle(

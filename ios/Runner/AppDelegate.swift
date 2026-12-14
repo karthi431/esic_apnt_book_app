@@ -73,6 +73,88 @@ import UIKit
         result(FlutterMethodNotImplemented)
       }
     }
+
+    let actionsChannel = FlutterMethodChannel(
+      name: "com.cms.esic/appointment_actions",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+
+    actionsChannel.setMethodCallHandler { [weak self] (call: FlutterMethodCall, result: @escaping FlutterResult) in
+      guard let self = self else { return }
+
+      switch call.method {
+      case "shareWhatsApp":
+        guard let args = call.arguments as? [String: Any],
+              let text = args["text"] as? String else {
+          result(FlutterError(code: "INVALID_ARGS", message: "Missing share text", details: nil))
+          return
+        }
+        let encoded = text.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+        if let whatsappUrl = URL(string: "whatsapp://send?text=\(encoded)"),
+           UIApplication.shared.canOpenURL(whatsappUrl) {
+          UIApplication.shared.open(whatsappUrl, options: [:]) { success in
+            result(success)
+          }
+        } else {
+          result(false)
+        }
+
+      case "shareText":
+        guard let args = call.arguments as? [String: Any],
+              let text = args["text"] as? String,
+              let presenter = self.topViewController() else {
+          result(false)
+          return
+        }
+        let activityVC = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+        if let popover = activityVC.popoverPresentationController {
+          popover.sourceView = presenter.view
+          popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 0, height: 0)
+          popover.permittedArrowDirections = []
+        }
+        presenter.present(activityVC, animated: true) {
+          result(true)
+        }
+
+      case "printAppointment":
+        guard let args = call.arguments as? [String: Any],
+              let html = args["html"] as? String else {
+          result(FlutterError(code: "INVALID_ARGS", message: "Missing HTML content", details: nil))
+          return
+        }
+        let jobName = (args["jobName"] as? String) ?? "ESIC Appointment"
+        guard UIPrintInteractionController.isPrintingAvailable else {
+          result(false)
+          return
+        }
+        let printController = UIPrintInteractionController.shared
+        let printInfo = UIPrintInfo(dictionary: nil)
+        printInfo.outputType = .general
+        printInfo.jobName = jobName
+        printController.printInfo = printInfo
+        printController.printFormatter = UIMarkupTextPrintFormatter(markupText: html)
+        printController.present(animated: true) { _, completed, error in
+          if let error = error {
+            result(FlutterError(code: "PRINT_ERROR", message: error.localizedDescription, details: nil))
+          } else {
+            result(completed || true)
+          }
+        }
+
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private func topViewController() -> UIViewController? {
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    let window = scenes.flatMap { $0.windows }.first(where: { $0.isKeyWindow }) ?? scenes.first?.windows.first
+    var vc = window?.rootViewController
+    while let presented = vc?.presentedViewController {
+      vc = presented
+    }
+    return vc
   }
 
   override func application(

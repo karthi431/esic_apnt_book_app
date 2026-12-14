@@ -8,9 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/esic_app_bar.dart';
 import 'specialty_screen.dart';
 
-enum _AadhaarFilter { all, verified, notVerified }
-
-class DependentListScreen extends StatefulWidget {
+class DependentListScreen extends StatelessWidget {
   final String ipNumber;
   final String location;
   final List<PatientDependent> dependents;
@@ -107,8 +105,8 @@ class _DependentListScreenState extends State<DependentListScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => SpecialtyScreen(
-          ipNumber: widget.ipNumber,
-          location: widget.location,
+          ipNumber: ipNumber,
+          location: location,
           patient: patient,
           aadhaarApiService: widget.aadhaarApiService,
           faceRDService: widget.faceRDService,
@@ -120,23 +118,24 @@ class _DependentListScreenState extends State<DependentListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dependents = _filteredDependents;
-
     return Scaffold(
       backgroundColor: EsicColors.scaffoldBg,
       appBar: const EsicAppBar(title: 'Choose Patient'),
       body: SafeArea(
         child: Column(
           children: [
-            // Productive IP & Hospital context summary header
+            // Compact IP & Hospital context summary header
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 8),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
                 decoration: BoxDecoration(
                   color: EsicColors.cardBg,
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: EsicColors.borderLight),
                 ),
                 child: Column(
@@ -146,26 +145,26 @@ class _DependentListScreenState extends State<DependentListScreen> {
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                            horizontal: 8,
+                            vertical: 3,
                           ),
                           decoration: BoxDecoration(
                             color: EsicColors.primaryMaroonLight,
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(
                                 Icons.badge_outlined,
-                                size: 14,
+                                size: 13,
                                 color: EsicColors.primaryMaroon,
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 5),
                               Text(
-                                'IP: ${widget.ipNumber}',
+                                'IP: $ipNumber',
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: EsicColors.primaryMaroon,
                                 ),
@@ -175,31 +174,31 @@ class _DependentListScreenState extends State<DependentListScreen> {
                         ),
                         const Spacer(),
                         Text(
-                          '${_allDependents.length} Members',
+                          '${dependents.length} Members',
                           style: const TextStyle(
-                            fontSize: 12,
+                            fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: EsicColors.textSecondary,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 5),
                     Row(
                       children: [
                         const Icon(
                           Icons.local_hospital_outlined,
-                          size: 15,
+                          size: 14,
                           color: EsicColors.textSecondary,
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         Expanded(
                           child: Text(
-                            widget.location,
+                            location,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: EsicColors.textPrimary,
                             ),
@@ -212,107 +211,22 @@ class _DependentListScreenState extends State<DependentListScreen> {
               ),
             ),
 
-            // Quick Aadhaar Seeding Filter Chips
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                child: Row(
-                  children: [
-                    _FilterChipButton(
-                      label: 'All (${_allDependents.length})',
-                      isSelected: _selectedFilter == _AadhaarFilter.all,
-                      onTap: () =>
-                          setState(() => _selectedFilter = _AadhaarFilter.all),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChipButton(
-                      label: 'Verified ($_verifiedCount)',
-                      isSelected: _selectedFilter == _AadhaarFilter.verified,
-                      activeColor: EsicColors.verifiedText,
-                      activeBg: EsicColors.verifiedBg,
-                      onTap: () => setState(
-                        () => _selectedFilter = _AadhaarFilter.verified,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChipButton(
-                      label: 'Not Verified ($_notVerifiedCount)',
-                      isSelected: _selectedFilter == _AadhaarFilter.notVerified,
-                      activeColor: EsicColors.notVerifiedText,
-                      activeBg: EsicColors.notVerifiedBg,
-                      onTap: () => setState(
-                        () => _selectedFilter = _AadhaarFilter.notVerified,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
             // Dependent Cards List
             Expanded(
               child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 20),
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                 itemCount: dependents.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final patient = dependents[index];
                   return _DependentPatientCard(
                     patient: patient,
-                    onTap: () => _selectPatient(patient),
-                    onAadhaarStatusTap:
-                        !patient.isAadhaarVerified && !patient.isPendingApproval
-                            ? () => _openAadhaarVerification(patient)
-                            : null,
+                    onTap: () => _selectPatient(context, patient),
                   );
                 },
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterChipButton extends StatelessWidget {
-  final String label;
-  final bool isSelected;
-  final Color activeColor;
-  final Color activeBg;
-  final VoidCallback onTap;
-
-  const _FilterChipButton({
-    required this.label,
-    required this.isSelected,
-    this.activeColor = EsicColors.primaryMaroon,
-    this.activeBg = EsicColors.primaryMaroonLight,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected ? activeBg : EsicColors.cardBg,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? activeColor.withValues(alpha: 0.45) : EsicColors.borderLight,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-            color: isSelected ? activeColor : EsicColors.textSecondary,
-          ),
         ),
       ),
     );
@@ -333,84 +247,96 @@ class _DependentPatientCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isVerified = patient.isAadhaarVerified;
-    final isPending = patient.isPendingApproval;
-    final isClickableNotVerified = onAadhaarStatusTap != null;
-
-    final badgeBg = isVerified
+    final isPending = patient.isAadhaarPending;
+    final statusBg = isVerified
         ? EsicColors.verifiedBg
-        : (isPending ? const Color(0xFFFFF4E5) : EsicColors.notVerifiedBg);
-    final badgeBorder = isVerified
+        : isPending
+            ? EsicColors.pendingBg
+            : EsicColors.notVerifiedBg;
+    final statusBorder = isVerified
         ? EsicColors.verifiedBorder
-        : (isPending ? const Color(0xFFFCD34D) : EsicColors.notVerifiedBorder);
-    final badgeTextColor = isVerified
+        : isPending
+            ? EsicColors.pendingBorder
+            : EsicColors.notVerifiedBorder;
+    final statusTextColor = isVerified
         ? EsicColors.verifiedText
-        : (isPending ? const Color(0xFFB45309) : EsicColors.notVerifiedText);
-    final badgeIcon = isVerified
+        : isPending
+            ? EsicColors.pendingText
+            : EsicColors.notVerifiedText;
+    final statusIcon = isVerified
         ? Icons.verified_rounded
-        : (isPending ? Icons.hourglass_top_rounded : Icons.gpp_maybe_rounded);
+        : isPending
+            ? Icons.schedule_rounded
+            : Icons.gpp_maybe_rounded;
 
     return Material(
       color: EsicColors.cardBg,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(13),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(13),
         child: Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(color: const Color(0xFFECECEE)),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
+                color: Colors.black.withValues(alpha: 0.025),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Patient Name Header Row
+              // Compact Patient Name Header Row
               Row(
                 children: [
                   Container(
-                    width: 40,
-                    height: 40,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
                       color: EsicColors.primaryMaroonLight,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(9),
                     ),
                     alignment: Alignment.center,
                     child: Text(
                       patient.initials,
                       style: const TextStyle(
-                        fontSize: 14,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: EsicColors.primaryMaroon,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 9),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           patient.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 15.5,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
                             color: EsicColors.textDark,
+                            height: 1.2,
                           ),
                         ),
                         if (patient.ageGender.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             patient.ageGender,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 12,
+                              fontSize: 11,
                               color: EsicColors.textSecondary,
+                              height: 1.2,
                             ),
                           ),
                         ],
@@ -419,9 +345,9 @@ class _DependentPatientCard extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 7),
 
-              // Relationship & UHID Grid (matching Screenshot 2)
+              // Compact Relationship & UHID Grid
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -433,23 +359,27 @@ class _DependentPatientCard extends StatelessWidget {
                         const Text(
                           'Relationship',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 10.5,
                             color: EsicColors.textSecondary,
+                            height: 1.2,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 1),
                         Text(
                           patient.relationship,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
                             color: EsicColors.textDark,
+                            height: 1.25,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     flex: 6,
                     child: Column(
@@ -458,16 +388,20 @@ class _DependentPatientCard extends StatelessWidget {
                         const Text(
                           'UHID',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 10.5,
                             color: EsicColors.textSecondary,
+                            height: 1.2,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 1),
                         Text(
                           patient.uhid.isEmpty ? 'Not Assigned' : patient.uhid,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w600,
+                            height: 1.25,
                             color: patient.uhid.isEmpty
                                 ? EsicColors.textMuted
                                 : EsicColors.textDark,
@@ -480,110 +414,65 @@ class _DependentPatientCard extends StatelessWidget {
               ),
 
               const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
+                padding: EdgeInsets.symmetric(vertical: 6),
                 child: Divider(height: 1, color: Color(0xFFF0F0F2)),
               ),
 
-              // Aadhaar Seeding Status + Signature "Next" Pill Button
+              // Single-row Aadhaar Status Badge + Arrow Icon
               Row(
                 children: [
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Aadhaar Seeding',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: EsicColors.textSecondary,
-                          ),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
                         ),
-                        const SizedBox(height: 5),
-                        Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: onAadhaarStatusTap,
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: badgeBg,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(color: badgeBorder),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    badgeIcon,
-                                    size: 14,
-                                    color: badgeTextColor,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Flexible(
-                                    child: Text(
-                                      patient.aadhaarStatusLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                        color: badgeTextColor,
-                                        decoration: isClickableNotVerified
-                                            ? TextDecoration.underline
-                                            : TextDecoration.none,
-                                        decorationColor: badgeTextColor,
-                                      ),
-                                    ),
-                                  ),
-                                  if (isClickableNotVerified) ...[
-                                    const SizedBox(width: 4),
-                                    Icon(
-                                      Icons.arrow_forward_ios_rounded,
-                                      size: 10,
-                                      color: badgeTextColor,
-                                    ),
-                                  ],
-                                ],
+                        decoration: BoxDecoration(
+                          color: statusBg,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: statusBorder),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              statusIcon,
+                              size: 13,
+                              color: statusTextColor,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                patient.aadhaarStatusLabel,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: statusTextColor,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  // Signature ESIC Blush "Next" Pill Button
+                  const SizedBox(width: 8),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
+                    width: 26,
+                    height: 26,
                     decoration: BoxDecoration(
                       color: EsicColors.primaryMaroonLight,
-                      borderRadius: BorderRadius.circular(22),
+                      borderRadius: BorderRadius.circular(13),
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Next',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            color: EsicColors.primaryMaroon,
-                          ),
-                        ),
-                        SizedBox(width: 4),
-                        Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 12,
-                          color: EsicColors.primaryMaroon,
-                        ),
-                      ],
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 11,
+                      color: EsicColors.primaryMaroon,
                     ),
                   ),
                 ],
